@@ -11,7 +11,7 @@
 <style>
 /* ---------- 場景：桌布與介面共用的顏色 ---------- */
 :root{
-  --shelf:64px;
+  --shelf:48px;
   --ease:cubic-bezier(.2,.8,.2,1);
   --ui:Figtree,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
 }
@@ -105,12 +105,12 @@ svg{display:block}
 
 /* ---------- 底部工作列 ---------- */
 #shelf{position:fixed;inset:auto 0 0 0;height:var(--shelf);display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--glass);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);z-index:10}
-#shelf>button,#run button{height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:9px;padding:0 13px;font-weight:600;flex:none;white-space:nowrap}
+#shelf>button,#run button{height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:9px;padding:0 13px;font-weight:600;flex:none;white-space:nowrap}
 #shelf button:hover,#shelf button[aria-expanded=true]{background:var(--hover)}
-#home svg{width:24px;height:24px}
+#home svg{width:22px;height:22px}
 #run{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;height:100%;align-items:center;padding:0 4px;border-left:1px solid var(--line)}
 #run button{position:relative;padding:0 12px 0 8px}
-#run .ico{width:30px;height:30px;box-shadow:none}
+#run .ico{width:24px;height:24px;box-shadow:none}
 #run button::after{content:"";position:absolute;bottom:0;left:50%;width:6px;height:3px;margin-left:-3px;border-radius:3px;background:var(--soft);transition:.2s}
 #run .on::after{width:24px;margin-left:-12px;background:var(--accent)}
 #run .on{background:var(--hover)}
@@ -252,7 +252,7 @@ const byId = id => APPS.find(a => a.id === id);
 const ico = a => `<span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true">${a.icon}</svg></span>`;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const small = () => innerWidth <= 700;
-const areaH = () => innerHeight - 64;
+const areaH = () => innerHeight - 48;
 const store = {
   get(k, d){ try { return JSON.parse(localStorage.getItem('extremeOS.' + k)) ?? d } catch { return d } },
   set(k, v){ try { localStorage.setItem('extremeOS.' + k, JSON.stringify(v)); return true } catch { return false } }
@@ -764,7 +764,7 @@ const meadow = (() => {
     const damp = Math.exp(-dt * 3.6); for (let i = 0; i < bend.length; i++) { vel[i] = clamp((vel[i] - bend[i] * 34 * dt) * damp, -14, 14); bend[i] = clamp(bend[i] + vel[i] * dt, -2, 2) }
     for (const f of flies) {
       f.life -= dt; let want = f.a + Math.sin(now * .7 + f.s) * .9 + Math.sin(now * 1.7 + f.s * 2.3) * .7, turn = 1.6; const dx = mouse.x - f.x, dy = mouse.y - f.y, d = Math.hypot(dx, dy);
-      if (f.life === Infinity) { const m = 50; if (f.x < m || f.x > W - m || f.y < m || f.y > H - 64 - m) { want = Math.atan2(H * .45 - f.y, W / 2 - f.x); turn = 2.2 } }
+      if (f.life === Infinity) { const m = 50; if (f.x < m || f.x > W - m || f.y < m || f.y > H - 48 - m) { want = Math.atan2(H * .45 - f.y, W / 2 - f.x); turn = 2.2 } }
       if (mouse.v > 700 && d < 120 * U) { want = Math.atan2(-dy, -dx); turn = 9; f.v = Math.max(f.v, 130 * U) }                                  // 揮動會趕走
       else if (mouse.rest > .8 && d < 300 * U) { want = Math.atan2(dy, dx) + (d < 70 * U ? 1.7 : .35); turn = 3; f.v = Math.max(f.v, 30 * U) }   // 靜止時聚過來繞圈
       f.a += clamp(wrap(want - f.a) * 2, -turn, turn) * dt; f.v += (18 * U - f.v) * dt * .8; f.x += (Math.cos(f.a) * f.v + 3) * dt; f.y += Math.sin(f.a) * f.v * dt;
