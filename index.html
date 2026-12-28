@@ -836,6 +836,7 @@ const tower = (() => {
   precision highp float; precision highp int;
   uniform vec4 LP[${NL}]; uniform vec3 LC[${NL}]; uniform vec3 eye, cR, cU, cF; uniform vec2 res; uniform float t, asp;
   float hash(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  vec3 safe(vec3 c){ return min(max(c, vec3(0)), vec3(6e4)); }   // 擋下 NaN 與無限大：光暈會把一個壞點擴散成整塊黑色方塊
   vec3 air(float e){ return mix(vec3(.040, .023, .015), vec3(.0022, .0034, .0075), smoothstep(-.05, .62, e)); }
   `;
   const FULL = HEAD + `out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p; gl_Position = vec4(p * 2. - 1., 0, 1); }`;
@@ -879,7 +880,7 @@ const tower = (() => {
     else if (M == 3) { alb = vec3(.42); em = wash * (.42 + .25 * sin(uv.y * 2.6)) ; spec = .3; }
     else if (M == 5) { float r = length(uv), sq = max(abs(uv.x), abs(uv.y)); alb = vec3(.40, .38, .33); em = vec3(1., .78, .45) * (.10 + .9 * (smoothstep(.80, .84, r) - smoothstep(.93, .97, r)) + .8 * (smoothstep(.30, .33, sq) - smoothstep(.40, .43, sq))) * .8; if (sq < .30) { em = vec3(.01); alb *= .1; } }
     vec3 J = vec3(hash(vec3(id, mt.y + 1.)), hash(vec3(id, mt.y + 2.)), hash(vec3(id, mt.y + 3.))) - .5, R = reflect(-V, normalize(N + J * .055 * glass));
-    float fr = .055 + .945 * pow(1. - max(dot(N, V), 0.), 5.);
+    float fr = .055 + .945 * pow(clamp(1. - dot(N, V), 0., 1.), 5.);
     c = em + alb * (vec3(.022, .015, .011) * (1.1 - .55 * N.y) + vec3(.002, .003, .005)) + air(R.y) * fr * spec * 1.6;
     for (int i = 0; i < ${NL}; i++) { vec3 L = LP[i].xyz - wp; float d2 = dot(L, L); L /= sqrt(d2); float a = LP[i].w / (1. + d2 / 14000.), s = max(dot(R, L), 0.);
       c += LC[i] * a * (alb * (.5 * max(dot(N, L), 0.) + .06) + spec * (fr * 3. + .10) * (pow(s, 90.) * 1.6 + pow(s, 12.) * .16)); }
@@ -898,7 +899,7 @@ const tower = (() => {
     float wd = B.w * res.y / a.w, thin = min(1., wd / 1.15); wd = max(wd, 1.15) * (1. - .7 * s) * (s == 0. ? .25 : 1.);
     a.xy += (vec2(-d.y, d.x) * sd * wd * 1.6 + d * (s == 0. ? wd : 0.)) / res * 2. * a.w;
     float u = T / L, fade = smoothstep(1., .58, u) * step(0., T), tw = hash(vec3(float(gl_InstanceID), floor((T - tail * s * .8) * 26.), C.w * 99.));
-    float I = C.x * fade * (pow(1. - s, 1.7) * .55 + 1.9 * exp(-s * 16.)) * (1. + 3.5 * exp(-T * 7.)) * mix(1., .15 + 1.7 * tw * tw, C.y * smoothstep(0., .25, s + u * .7));
+    float I = C.x * fade * (pow(max(1. - s, 0.), 1.7) * .55 + 1.9 * exp(-s * 16.)) * (1. + 3.5 * exp(-T * 7.)) * mix(1., .15 + 1.7 * tw * tw, C.y * smoothstep(0., .25, s + u * .7));
     vec3 c = mix(ca, cb, smoothstep(.28, .48, u + (R - .5) * .06)); c = mix(c, c * vec3(1., .50, .22), s * .75 * step(.5, C.y));
     if (C.z > .5 && u > .62) { float k = step(.84, hash(vec3(float(gl_InstanceID), floor(T * 30.), 7.))); I = I * .4 + k * 9. * exp(-s * 9.) * smoothstep(1.12, .8, u); c = mix(c, vec3(1., .93, .8), k); }
     col = c * I * thin; e = sd * 1.6; gl_Position = a; if (T <= 0. || u > 1.15) gl_Position = vec4(2, 2, 2, 1);
@@ -908,7 +909,7 @@ const tower = (() => {
   const PF = HEAD + `in vec3 c; out vec4 o; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); o = vec4(c * (exp(-r * 5.) - .0067) * step(r, 1.), 0); }`;
   const CPF = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D S; void main(){ o = texture(S, uv); }`;
   const DNF = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D S; uniform vec2 px; uniform float first;
-  vec3 g(vec2 d){ vec3 c = texture(S, uv + d * px).rgb; return first > .5 ? c / (1. + max(c.r, max(c.g, c.b)) * .06) : c; }
+  vec3 g(vec2 d){ vec3 c = safe(texture(S, uv + d * px).rgb); return first > .5 ? c / (1. + max(c.r, max(c.g, c.b)) * .06) : c; }
   void main(){ o = vec4(g(vec2(0)) * .25 + (g(vec2(-1, -1)) + g(vec2(1, -1)) + g(vec2(-1, 1)) + g(vec2(1, 1))) * .125 + (g(vec2(-2, 0)) + g(vec2(2, 0)) + g(vec2(0, 2)) + g(vec2(0, -2))) * .0625, 1); }`;
   const UPF = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D S; uniform vec2 px; uniform float k;
   void main(){ vec3 c = texture(S, uv).rgb * 4.; for (int i = 0; i < 4; i++) { float a = float(i) * 1.5708; c += texture(S, uv + vec2(cos(a), sin(a)) * px).rgb * 2. + texture(S, uv + vec2(cos(a + .7854), sin(a + .7854)) * px * 1.4142).rgb; } o = vec4(c / 16. * k, 1); }`;
@@ -917,7 +918,7 @@ const tower = (() => {
   const OUT = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D S, Bl, Wd; uniform vec4 lens; uniform float grain;
   void main(){
     vec2 d = uv - .5; float r2 = dot(d * vec2(1.15, 1.), d * vec2(1.15, 1.)); vec3 c = vec3(0), ws = vec3(0);
-    for (int i = 0; i < 7; i++) { float k = float(i) / 6.; vec3 w = vec3(smoothstep(.55, 0., k), 1. - abs(k * 2. - 1.), smoothstep(.45, 1., k)); c += texture(S, uv + d * (k - .5) * 2. * r2 * lens.x * 2.).rgb * w; ws += w; } c /= ws;   // 越靠邊緣色散越明顯
+    for (int i = 0; i < 7; i++) { float k = float(i) / 6.; vec3 w = vec3(smoothstep(.55, 0., k), 1. - abs(k * 2. - 1.), smoothstep(.45, 1., k)); c += safe(texture(S, uv + d * (k - .5) * 2. * r2 * lens.x * 2.).rgb) * w; ws += w; } c /= ws;   // 越靠邊緣色散越明顯
     vec3 b = texture(Bl, uv).rgb, wide = texture(Wd, uv).rgb, st = vec3(0); c += b * .15 + wide * vec3(.060, .018, .008);
     for (int i = -6; i <= 6; i++) { float x = float(i); st += max(texture(Wd, uv + vec2(x * .022, 0)).rgb - .55, 0.) * exp(-x * x * .07); } c += st * vec3(.35, .60, 1.) * lens.z * .2;
     float v = 1. - lens.y * smoothstep(.10, .62, r2 * 1.25); c *= 1.12 * v * mix(vec3(1), vec3(.92, .97, 1.06), 1. - v);
